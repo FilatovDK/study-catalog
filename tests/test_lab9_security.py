@@ -2,6 +2,7 @@ import importlib
 import sqlite3
 
 import pytest
+import pyotp
 from werkzeug.security import generate_password_hash
 
 
@@ -63,3 +64,23 @@ def test_loader_verification_file(client, monkeypatch):
     monkeypatch.setenv("LOADER_IO_VERIFY_TOKEN", "sample-token")
     assert client.get("/loaderio-sample-token.txt").data == b"loaderio-sample-token\n"
     assert client.get("/loaderio-other.txt").status_code == 404
+
+
+def test_admin_password_and_mfa_login(client):
+    client.get("/login")
+    with client.session_transaction() as session:
+        csrf = session["csrf_token"]
+    first = client.post(
+        "/login", data={"username": "teacher", "password": "example-password", "csrf_token": csrf}
+    )
+    assert first.status_code == 302
+    assert first.headers["Location"].endswith("/login/mfa")
+    assert client.get("/admin").status_code == 302
+    client.get("/login/mfa")
+    with client.session_transaction() as session:
+        csrf = session["csrf_token"]
+    second = client.post(
+        "/login/mfa", data={"code": pyotp.TOTP("JBSWY3DPEHPK3PXP").now(), "csrf_token": csrf}
+    )
+    assert second.status_code == 302
+    assert client.get("/admin").status_code == 200
