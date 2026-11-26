@@ -1,0 +1,92 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Study Catalog - nested AWS infrastructure for a single Flask instance
+
+Parameters:
+  TemplateBaseUrl:
+    Type: String
+    Description: HTTPS S3 URL of the uploaded templates directory, without trailing slash
+  AcmCertificateArn:
+    Type: String
+    Description: ARN of an ACM certificate in this region for your own DNS name
+  InstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues: [t3.micro, t3.small, t3.medium]
+  EnableNetworkFirewall:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Paid, single-AZ outbound inspection; false uses direct NAT egress
+
+Conditions:
+  UseNetworkFirewall: !Equals [!Ref EnableNetworkFirewall, 'true']
+
+Resources:
+  Network:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub '${TemplateBaseUrl}/vpc.yaml'
+      Parameters:
+        FirewallEnabled: !Ref EnableNetworkFirewall
+
+  Security:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub '${TemplateBaseUrl}/security.yaml'
+      Parameters:
+        VpcId: !GetAtt Network.Outputs.VpcId
+
+  NetworkFirewall:
+    Type: AWS::CloudFormation::Stack
+    Condition: UseNetworkFirewall
+    Properties:
+      TemplateURL: !Sub '${TemplateBaseUrl}/network-firewall.yaml'
+      Parameters:
+        VpcId: !GetAtt Network.Outputs.VpcId
+        FirewallSubnetId: !GetAtt Network.Outputs.FirewallSubnetId
+        AppSubnetId: !GetAtt Network.Outputs.AppSubnetId
+        AppSubnetCidr: !GetAtt Network.Outputs.AppSubnetCidr
+        AppRouteTableId: !GetAtt Network.Outputs.AppRouteTableId
+        FirewallRouteTableId: !GetAtt Network.Outputs.FirewallRouteTableId
+        NatRouteTableId: !GetAtt Network.Outputs.NatRouteTableId
+        NatGatewayId: !GetAtt Network.Outputs.NatGatewayId
+
+  CatalogInstance:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub '${TemplateBaseUrl}/app.yaml'
+      Parameters:
+        AppSubnetId: !If
+          - UseNetworkFirewall
+          - !GetAtt NetworkFirewall.Outputs.AppSubnetId
+          - !GetAtt Network.Outputs.AppSubnetId
+        AppSecurityGroupId: !GetAtt Security.Outputs.AppSecurityGroupId
+        InstanceType: !Ref InstanceType
+
+  LoadBalancer:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub '${TemplateBaseUrl}/alb.yaml'
+      Parameters:
+        VpcId: !GetAtt Network.Outputs.VpcId
+        PublicSubnetAId: !GetAtt Network.Outputs.PublicSubnetAId
+        PublicSubnetBId: !GetAtt Network.Outputs.PublicSubnetBId
+        AlbSecurityGroupId: !GetAtt Security.Outputs.AlbSecurityGroupId
+        InstanceId: !GetAtt CatalogInstance.Outputs.InstanceId
+        AcmCertificateArn: !Ref AcmCertificateArn
+
+  WebFirewall:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub '${TemplateBaseUrl}/waf.yaml'
+      Parameters:
+        LoadBalancerArn: !GetAtt LoadBalancer.Outputs.LoadBalancerArn
+
+Outputs:
+  LoadBalancerDnsName:
+    Description: Point a DNS name covered by the ACM certificate to this ALB
+    Value: !GetAtt LoadBalancer.Outputs.LoadBalancerDnsName
+  InstanceId:
+    Value: !GetAtt CatalogInstance.Outputs.InstanceId
+  WebAclArn:
+    Value: !GetAtt WebFirewall.Outputs.WebAclArn

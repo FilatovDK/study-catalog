@@ -1,0 +1,105 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Study Catalog - optional single-AZ Network Firewall for private app egress
+
+Parameters:
+  VpcId: {Type: AWS::EC2::VPC::Id}
+  FirewallSubnetId: {Type: AWS::EC2::Subnet::Id}
+  AppSubnetId: {Type: AWS::EC2::Subnet::Id}
+  AppSubnetCidr: {Type: String}
+  AppRouteTableId: {Type: String}
+  FirewallRouteTableId: {Type: String}
+  NatRouteTableId: {Type: String}
+  NatGatewayId: {Type: String}
+
+Resources:
+  EgressRuleGroup:
+    Type: AWS::NetworkFirewall::RuleGroup
+    Properties:
+      Capacity: 100
+      RuleGroupName: !Sub '${AWS::StackName}-egress'
+      Type: STATEFUL
+      RuleGroup:
+        StatefulRuleOptions: {RuleOrder: STRICT_ORDER}
+        RulesSource:
+          StatefulRules:
+            - Action: PASS
+              Header:
+                Protocol: TCP
+                Source: ANY
+                SourcePort: ANY
+                Direction: FORWARD
+                Destination: ANY
+                DestinationPort: '80'
+              RuleOptions: []
+            - Action: PASS
+              Header:
+                Protocol: TCP
+                Source: ANY
+                SourcePort: ANY
+                Direction: FORWARD
+                Destination: ANY
+                DestinationPort: '443'
+              RuleOptions: []
+
+  FirewallPolicy:
+    Type: AWS::NetworkFirewall::FirewallPolicy
+    Properties:
+      FirewallPolicyName: !Sub '${AWS::StackName}-policy'
+      FirewallPolicy:
+        StatelessDefaultActions: ['aws:forward_to_sfe']
+        StatelessFragmentDefaultActions: ['aws:forward_to_sfe']
+        StatefulEngineOptions: {RuleOrder: STRICT_ORDER}
+        StatefulDefaultActions: ['aws:drop_strict']
+        StatefulRuleGroupReferences:
+          - {ResourceArn: !Ref EgressRuleGroup, Priority: 1}
+
+  Firewall:
+    Type: AWS::NetworkFirewall::Firewall
+    Properties:
+      FirewallName: !Sub '${AWS::StackName}-fw'
+      FirewallPolicyArn: !Ref FirewallPolicy
+      VpcId: !Ref VpcId
+      SubnetMappings:
+        - {SubnetId: !Ref FirewallSubnetId}
+
+  AppToFirewallRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref AppRouteTableId
+      DestinationCidrBlock: 0.0.0.0/0
+      VpcEndpointId: !Select [1, !Split [':', !Select [0, !GetAtt Firewall.EndpointIds]]]
+
+  FirewallToNatRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref FirewallRouteTableId
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGatewayId
+
+  NatReturnRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref NatRouteTableId
+      DestinationCidrBlock: !Ref AppSubnetCidr
+      VpcEndpointId: !Select [1, !Split [':', !Select [0, !GetAtt Firewall.EndpointIds]]]
+
+  FlowLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+
+  FirewallLogging:
+    Type: AWS::NetworkFirewall::LoggingConfiguration
+    Properties:
+      FirewallArn: !Ref Firewall
+      LoggingConfiguration:
+        LogDestinationConfigs:
+          - LogType: FLOW
+            LogDestinationType: CloudWatchLogs
+            LogDestination:
+              logGroup: !Ref FlowLogGroup
+
+Outputs:
+  FirewallArn: {Value: !Ref Firewall}
+  FlowLogGroup: {Value: !Ref FlowLogGroup}
+  AppSubnetId: {Value: !Ref AppSubnetId}

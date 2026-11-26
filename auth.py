@@ -102,6 +102,7 @@ def install_auth(app):
     app.config.update(
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=os.environ.get("STUDY_CATALOG_HTTPS") == "1",
     )
     secret_file = Path(os.environ.get(
         "STUDY_CATALOG_SECRET_FILE", str(Path(app.instance_path) / "secret_key")))
