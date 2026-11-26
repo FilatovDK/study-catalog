@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Доступ закрыт — Study Catalog{% endblock %}
+{% block content %}
+<section class="admin-section">
+  <span class="eyebrow">Ошибка 403</span>
+  <h1>Доступ закрыт</h1>
+  <p>Страница доступна только администратору каталога.</p>
+  <a class="button button-primary" href="{{ url_for('index') }}">В каталог</a>
+</section>
+{% endblock %}

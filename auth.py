@@ -49,6 +49,7 @@ def connect_db():
         ("favorite_course", "TEXT"),
         ("avatar_file", "TEXT"),
         ("avatar_version", "INTEGER NOT NULL DEFAULT 0"),
+        ("role", "TEXT NOT NULL DEFAULT 'user'"),
     ):
         if name not in columns:
             db.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
@@ -77,6 +78,18 @@ def login_required(view):
     def wrapped(*args, **kwargs):
         if "user_id" not in session:
             return redirect(url_for("auth.login", next=request.path))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def admin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if getattr(g, "user", None) is None:
+            return redirect(url_for("auth.login", next=request.path))
+        if g.user["role"] != "admin":
+            current_app.logger.warning("Admin access denied for user_id=%s", g.user["id"])
+            abort(403)
         return view(*args, **kwargs)
     return wrapped
 
@@ -117,13 +130,13 @@ def install_auth(app):
         if "user_id" in session:
             with connect_db() as db:
                 g.user = db.execute(
-                    "SELECT id, username, display_name, bio, favorite_course, avatar_file, avatar_version "
+                    "SELECT id, username, display_name, bio, favorite_course, avatar_file, avatar_version, role "
                     "FROM users WHERE id = ? AND is_active = 1",
                     (session["user_id"],),
                 ).fetchone()
             if g.user is None:
                 session.clear()
-        if request.endpoint in {"health", "metrics_endpoint", "static"}:
+        if request.endpoint in {"health", "metrics_endpoint", "static", "loader_verify"}:
             return None
         if request.endpoint and request.endpoint.startswith("auth."):
             return None
@@ -217,6 +230,7 @@ def login():
             session.clear()
             session["pending_login_user"] = user["id"]
             return redirect(url_for("auth.login_mfa"))
+        current_app.logger.warning("Password login failed from %s", request.remote_addr)
         flash("Неверный логин или пароль либо MFA ещё не настроена.", "error")
     return render_template("login.html")
 
@@ -241,6 +255,7 @@ def login_mfa():
             from metrics import MFA_LOGINS
             MFA_LOGINS.inc()
             return redirect(url_for("index"))
+        current_app.logger.warning("MFA login failed from %s", request.remote_addr)
         flash("Неверный одноразовый код.", "error")
     return render_template("login_mfa.html")
 

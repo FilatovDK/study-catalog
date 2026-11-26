@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: study-catalog-lab7
+    name: study-catalog-lab9
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
@@ -8,7 +8,7 @@ services:
     healthCheckPath: /health
     envVars:
       - key: DEPLOYMENT_MODE
-        value: Render (PaaS)
+        value: Render (Lab 9)
       - key: STUDY_CATALOG_PUBLIC_CATALOG
         value: "1"
       - key: STUDY_CATALOG_SECRET_KEY

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Администрирование — Study Catalog{% endblock %}
+{% block content %}
+<section class="admin-section">
+  <span class="eyebrow">Доступ: администратор</span>
+  <h1>Панель каталога</h1>
+  <p>Сводка по пользователям учебного каталога. Доступ к этой странице проверяется на сервере.</p>
+  <div class="admin-grid">
+    <article class="profile-panel"><h2>{{ total_users }}</h2><p>Активных пользователей</p></article>
+    <article class="profile-panel"><h2>{{ admin_users }}</h2><p>Администраторов</p></article>
+    <article class="profile-panel"><h2>{{ total_users - admin_users }}</h2><p>Обычных пользователей</p></article>
+  </div>
+  <a class="button button-outline" href="{{ url_for('index') }}">Вернуться в каталог</a>
+</section>
+{% endblock %}

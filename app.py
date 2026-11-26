@@ -1,12 +1,13 @@
 """Study Catalog: a small, self-contained Flask learning demo."""
 
 import os
+import secrets
 from time import perf_counter
 
 from flask import Flask, abort, g, render_template
 from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest
 
-from auth import count_users, install_auth
+from auth import admin_required, connect_db, count_users, install_auth
 from metrics import COURSES as COURSES_METRIC, LATENCY, LESSONS as LESSONS_METRIC, REQUESTS, USERS
 
 
@@ -229,6 +230,9 @@ def observe_request(response):
         REQUESTS.labels(endpoint=endpoint, status=str(response.status_code)).inc()
         if hasattr(g, "request_started"):
             LATENCY.labels(endpoint=endpoint).observe(perf_counter() - g.request_started)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
 
 
@@ -270,9 +274,26 @@ def progress_page():
     return render_template("progress.html", courses=COURSES)
 
 
+@app.get("/admin")
+@admin_required
+def admin_page():
+    with connect_db() as db:
+        total = db.execute("SELECT COUNT(*) FROM users WHERE is_active = 1").fetchone()[0]
+        admins = db.execute("SELECT COUNT(*) FROM users WHERE is_active = 1 AND role = 'admin'").fetchone()[0]
+    return render_template("admin.html", total_users=total, admin_users=admins)
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/loaderio-<token>.txt")
+def loader_verify(token):
+    expected = os.environ.get("LOADER_IO_VERIFY_TOKEN", "")
+    if not expected or not secrets.compare_digest(token, expected):
+        abort(404)
+    return token, 200, {"Content-Type": "text/plain; charset=utf-8"}
 
 
 @app.get("/metrics")
@@ -284,6 +305,11 @@ def metrics_endpoint():
 @app.errorhandler(404)
 def not_found(_error):
     return render_template("404.html"), 404
+
+
+@app.errorhandler(403)
+def forbidden(_error):
+    return render_template("403.html"), 403
 
 
 if __name__ == "__main__":
