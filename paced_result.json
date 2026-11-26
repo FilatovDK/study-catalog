@@ -1,0 +1,435 @@
+{
+  "url": "https://study-catalog-lab9.onrender.com/",
+  "started_at_utc": "2026-11-26T14:55:13.200475+00:00",
+  "users": 10,
+  "request_interval_seconds": 10,
+  "duration_seconds": 60,
+  "requests": 60,
+  "success_http_200": 60,
+  "failures": 0,
+  "average_latency_ms": 469.7,
+  "min_latency_ms": 370.1,
+  "max_latency_ms": 792.6,
+  "records": [
+    {
+      "round": 1,
+      "user": 1,
+      "status": 200,
+      "latency_ms": 692.1,
+      "error": null
+    },
+    {
+      "round": 1,
+      "user": 2,
+      "status": 200,
+      "latency_ms": 694.6,
+      "error": null
+    },
+    {
+      "round": 1,
+      "user": 3,
+      "status": 200,
+      "latency_ms": 780.7,
+      "error": null
+    },
+    {
+      "round": 1,
+      "user": 4,
+      "status": 200,
+      "latency_ms": 747.6,
+      "error": null
+    },
+    {
+      "round": 1,
+      "user": 5,
+      "status": 200,
+      "latency_ms": 758.0,
+      "error": null
+    },
+    {
+      "round": 1,
+      "user": 6,
+      "status": 200,
+      "latency_ms": 628.0,
+      "error": null
+    },
+    {
+      "round": 1,
+      "user": 7,
+      "status": 200,
+      "latency_ms": 681.1,
+      "error": null
+    },
+    {
+      "round": 1,
+      "user": 8,
+      "status": 200,
+      "latency_ms": 792.6,
+      "error": null
+    },
+    {
+      "round": 1,
+      "user": 9,
+      "status": 200,
+      "latency_ms": 625.3,
+      "error": null
+    },
+    {
+      "round": 1,
+      "user": 10,
+      "status": 200,
+      "latency_ms": 650.2,
+      "error": null
+    },
+    {
+      "round": 2,
+      "user": 1,
+      "status": 200,
+      "latency_ms": 420.0,
+      "error": null
+    },
+    {
+      "round": 2,
+      "user": 2,
+      "status": 200,
+      "latency_ms": 390.3,
+      "error": null
+    },
+    {
+      "round": 2,
+      "user": 3,
+      "status": 200,
+      "latency_ms": 370.5,
+      "error": null
+    },
+    {
+      "round": 2,
+      "user": 4,
+      "status": 200,
+      "latency_ms": 390.3,
+      "error": null
+    },
+    {
+      "round": 2,
+      "user": 5,
+      "status": 200,
+      "latency_ms": 489.1,
+      "error": null
+    },
+    {
+      "round": 2,
+      "user": 6,
+      "status": 200,
+      "latency_ms": 370.1,
+      "error": null
+    },
+    {
+      "round": 2,
+      "user": 7,
+      "status": 200,
+      "latency_ms": 394.9,
+      "error": null
+    },
+    {
+      "round": 2,
+      "user": 8,
+      "status": 200,
+      "latency_ms": 379.1,
+      "error": null
+    },
+    {
+      "round": 2,
+      "user": 9,
+      "status": 200,
+      "latency_ms": 373.6,
+      "error": null
+    },
+    {
+      "round": 2,
+      "user": 10,
+      "status": 200,
+      "latency_ms": 514.4,
+      "error": null
+    },
+    {
+      "round": 3,
+      "user": 1,
+      "status": 200,
+      "latency_ms": 407.5,
+      "error": null
+    },
+    {
+      "round": 3,
+      "user": 2,
+      "status": 200,
+      "latency_ms": 417.3,
+      "error": null
+    },
+    {
+      "round": 3,
+      "user": 3,
+      "status": 200,
+      "latency_ms": 461.3,
+      "error": null
+    },
+    {
+      "round": 3,
+      "user": 4,
+      "status": 200,
+      "latency_ms": 397.4,
+      "error": null
+    },
+    {
+      "round": 3,
+      "user": 5,
+      "status": 200,
+      "latency_ms": 519.6,
+      "error": null
+    },
+    {
+      "round": 3,
+      "user": 6,
+      "status": 200,
+      "latency_ms": 513.0,
+      "error": null
+    },
+    {
+      "round": 3,
+      "user": 7,
+      "status": 200,
+      "latency_ms": 389.0,
+      "error": null
+    },
+    {
+      "round": 3,
+      "user": 8,
+      "status": 200,
+      "latency_ms": 416.7,
+      "error": null
+    },
+    {
+      "round": 3,
+      "user": 9,
+      "status": 200,
+      "latency_ms": 388.7,
+      "error": null
+    },
+    {
+      "round": 3,
+      "user": 10,
+      "status": 200,
+      "latency_ms": 528.3,
+      "error": null
+    },
+    {
+      "round": 4,
+      "user": 1,
+      "status": 200,
+      "latency_ms": 400.8,
+      "error": null
+    },
+    {
+      "round": 4,
+      "user": 2,
+      "status": 200,
+      "latency_ms": 512.7,
+      "error": null
+    },
+    {
+      "round": 4,
+      "user": 3,
+      "status": 200,
+      "latency_ms": 396.4,
+      "error": null
+    },
+    {
+      "round": 4,
+      "user": 4,
+      "status": 200,
+      "latency_ms": 395.6,
+      "error": null
+    },
+    {
+      "round": 4,
+      "user": 5,
+      "status": 200,
+      "latency_ms": 387.8,
+      "error": null
+    },
+    {
+      "round": 4,
+      "user": 6,
+      "status": 200,
+      "latency_ms": 413.2,
+      "error": null
+    },
+    {
+      "round": 4,
+      "user": 7,
+      "status": 200,
+      "latency_ms": 430.1,
+      "error": null
+    },
+    {
+      "round": 4,
+      "user": 8,
+      "status": 200,
+      "latency_ms": 394.3,
+      "error": null
+    },
+    {
+      "round": 4,
+      "user": 9,
+      "status": 200,
+      "latency_ms": 403.7,
+      "error": null
+    },
+    {
+      "round": 4,
+      "user": 10,
+      "status": 200,
+      "latency_ms": 378.2,
+      "error": null
+    },
+    {
+      "round": 5,
+      "user": 1,
+      "status": 200,
+      "latency_ms": 409.9,
+      "error": null
+    },
+    {
+      "round": 5,
+      "user": 2,
+      "status": 200,
+      "latency_ms": 398.0,
+      "error": null
+    },
+    {
+      "round": 5,
+      "user": 3,
+      "status": 200,
+      "latency_ms": 413.4,
+      "error": null
+    },
+    {
+      "round": 5,
+      "user": 4,
+      "status": 200,
+      "latency_ms": 400.7,
+      "error": null
+    },
+    {
+      "round": 5,
+      "user": 5,
+      "status": 200,
+      "latency_ms": 409.0,
+      "error": null
+    },
+    {
+      "round": 5,
+      "user": 6,
+      "status": 200,
+      "latency_ms": 505.5,
+      "error": null
+    },
+    {
+      "round": 5,
+      "user": 7,
+      "status": 200,
+      "latency_ms": 518.0,
+      "error": null
+    },
+    {
+      "round": 5,
+      "user": 8,
+      "status": 200,
+      "latency_ms": 527.5,
+      "error": null
+    },
+    {
+      "round": 5,
+      "user": 9,
+      "status": 200,
+      "latency_ms": 400.4,
+      "error": null
+    },
+    {
+      "round": 5,
+      "user": 10,
+      "status": 200,
+      "latency_ms": 432.0,
+      "error": null
+    },
+    {
+      "round": 6,
+      "user": 1,
+      "status": 200,
+      "latency_ms": 397.9,
+      "error": null
+    },
+    {
+      "round": 6,
+      "user": 2,
+      "status": 200,
+      "latency_ms": 545.9,
+      "error": null
+    },
+    {
+      "round": 6,
+      "user": 3,
+      "status": 200,
+      "latency_ms": 384.4,
+      "error": null
+    },
+    {
+      "round": 6,
+      "user": 4,
+      "status": 200,
+      "latency_ms": 379.2,
+      "error": null
+    },
+    {
+      "round": 6,
+      "user": 5,
+      "status": 200,
+      "latency_ms": 401.9,
+      "error": null
+    },
+    {
+      "round": 6,
+      "user": 6,
+      "status": 200,
+      "latency_ms": 376.6,
+      "error": null
+    },
+    {
+      "round": 6,
+      "user": 7,
+      "status": 200,
+      "latency_ms": 376.3,
+      "error": null
+    },
+    {
+      "round": 6,
+      "user": 8,
+      "status": 200,
+      "latency_ms": 396.8,
+      "error": null
+    },
+    {
+      "round": 6,
+      "user": 9,
+      "status": 200,
+      "latency_ms": 407.2,
+      "error": null
+    },
+    {
+      "round": 6,
+      "user": 10,
+      "status": 200,
+      "latency_ms": 406.9,
+      "error": null
+    }
+  ]
+}
