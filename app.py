@@ -293,7 +293,7 @@ def loader_verify(token):
     expected = os.environ.get("LOADER_IO_VERIFY_TOKEN", "")
     if not expected or not secrets.compare_digest(token, expected):
         abort(404)
-    return token, 200, {"Content-Type": "text/plain; charset=utf-8"}
+    return f"loaderio-{token}\n", 200, {"Content-Type": "text/plain; charset=utf-8"}
 
 
 @app.get("/metrics")

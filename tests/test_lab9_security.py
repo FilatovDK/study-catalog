@@ -61,5 +61,5 @@ def test_existing_users_migrate_to_regular_role(tmp_path, monkeypatch):
 
 def test_loader_verification_file(client, monkeypatch):
     monkeypatch.setenv("LOADER_IO_VERIFY_TOKEN", "sample-token")
-    assert client.get("/loaderio-sample-token.txt").data == b"sample-token"
+    assert client.get("/loaderio-sample-token.txt").data == b"loaderio-sample-token\n"
     assert client.get("/loaderio-other.txt").status_code == 404
