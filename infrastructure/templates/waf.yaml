@@ -1,10 +1,18 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Study Catalog - AWS WAF v2 managed common protections on the ALB
+Description: Study Catalog - WAF v2 IP block, login rate limit, managed rules and logs
 
 Parameters:
   LoadBalancerArn: {Type: String}
+  BlockedIpCidr: {Type: String}
 
 Resources:
+  BlockedIpSet:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Scope: REGIONAL
+      IPAddressVersion: IPV4
+      Addresses: [!Ref BlockedIpCidr]
+
   WebAcl:
     Type: AWS::WAFv2::WebACL
     Properties:
@@ -15,8 +23,37 @@ Resources:
         SampledRequestsEnabled: true
         MetricName: StudyCatalogWebAcl
       Rules:
-        - Name: AWSCommonRules
+        - Name: BlockKnownIp
           Priority: 0
+          Statement:
+            IPSetReferenceStatement:
+              Arn: !GetAtt BlockedIpSet.Arn
+          Action: {Block: {}}
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            SampledRequestsEnabled: true
+            MetricName: StudyCatalogBlockedIp
+        - Name: LimitLoginAttempts
+          Priority: 1
+          Statement:
+            RateBasedStatement:
+              AggregateKeyType: IP
+              EvaluationWindowSec: 300
+              Limit: 100
+              ScopeDownStatement:
+                ByteMatchStatement:
+                  FieldToMatch: {UriPath: {}}
+                  PositionalConstraint: STARTS_WITH
+                  SearchString: /login
+                  TextTransformations:
+                    - {Priority: 0, Type: NONE}
+          Action: {Block: {}}
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            SampledRequestsEnabled: true
+            MetricName: StudyCatalogLoginRate
+        - Name: AWSCommonRules
+          Priority: 10
           Statement:
             ManagedRuleGroupStatement:
               VendorName: AWS
@@ -26,6 +63,17 @@ Resources:
             CloudWatchMetricsEnabled: true
             SampledRequestsEnabled: true
             MetricName: StudyCatalogCommonRules
+        - Name: AWSSqliRules
+          Priority: 20
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesSQLiRuleSet
+          OverrideAction: {None: {}}
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            SampledRequestsEnabled: true
+            MetricName: StudyCatalogSqliRules
 
   Association:
     Type: AWS::WAFv2::WebACLAssociation
@@ -33,5 +81,22 @@ Resources:
       ResourceArn: !Ref LoadBalancerArn
       WebACLArn: !GetAtt WebAcl.Arn
 
+  WafLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub 'aws-waf-logs-${AWS::StackName}'
+      RetentionInDays: 7
+
+  WafLogging:
+    Type: AWS::WAFv2::LoggingConfiguration
+    Properties:
+      ResourceArn: !GetAtt WebAcl.Arn
+      LogDestinationConfigs:
+        - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${WafLogGroup}'
+      RedactedFields:
+        - SingleHeader: {Name: cookie}
+        - SingleHeader: {Name: authorization}
+
 Outputs:
   WebAclArn: {Value: !GetAtt WebAcl.Arn}
+  WafLogGroup: {Value: !Ref WafLogGroup}

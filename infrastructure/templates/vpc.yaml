@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Study Catalog - VPC, two public ALB subnets, private app and firewall subnets
+Description: Study Catalog - separate ALB, NAT, app and two-AZ firewall subnets
 
 Parameters:
   FirewallEnabled:
@@ -8,7 +8,7 @@ Parameters:
     Default: 'false'
 
 Conditions:
-  DirectNatRoute: !Equals [!Ref FirewallEnabled, 'false']
+  DirectAlbRoutes: !Equals [!Ref FirewallEnabled, 'false']
 
 Resources:
   Vpc:
@@ -63,6 +63,13 @@ Resources:
       CidrBlock: 10.42.20.0/24
       AvailabilityZone: !Select [0, !GetAZs '']
       MapPublicIpOnLaunch: false
+  FirewallSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.42.21.0/24
+      AvailabilityZone: !Select [1, !GetAZs '']
+      MapPublicIpOnLaunch: false
 
   NatElasticIp:
     Type: AWS::EC2::EIP
@@ -93,35 +100,47 @@ Resources:
       SubnetId: !Ref NatPublicSubnet
       RouteTableId: !Ref NatRouteTable
 
-  AlbRouteTable:
+  AlbRouteTableA:
     Type: AWS::EC2::RouteTable
     Properties:
       VpcId: !Ref Vpc
-  AlbPublicRoute:
+  AlbPublicRouteA:
     Type: AWS::EC2::Route
     DependsOn: GatewayAttachment
+    Condition: DirectAlbRoutes
     Properties:
-      RouteTableId: !Ref AlbRouteTable
+      RouteTableId: !Ref AlbRouteTableA
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+  AlbRouteTableB:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+  AlbPublicRouteB:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Condition: DirectAlbRoutes
+    Properties:
+      RouteTableId: !Ref AlbRouteTableB
       DestinationCidrBlock: 0.0.0.0/0
       GatewayId: !Ref InternetGateway
   PublicSubnetAAssociation:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties:
       SubnetId: !Ref PublicSubnetA
-      RouteTableId: !Ref AlbRouteTable
+      RouteTableId: !Ref AlbRouteTableA
   PublicSubnetBAssociation:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties:
       SubnetId: !Ref PublicSubnetB
-      RouteTableId: !Ref AlbRouteTable
+      RouteTableId: !Ref AlbRouteTableB
 
   AppRouteTable:
     Type: AWS::EC2::RouteTable
     Properties:
       VpcId: !Ref Vpc
-  DirectNatEgress:
+  AppNatEgress:
     Type: AWS::EC2::Route
-    Condition: DirectNatRoute
     Properties:
       RouteTableId: !Ref AppRouteTable
       DestinationCidrBlock: 0.0.0.0/0
@@ -132,7 +151,7 @@ Resources:
       SubnetId: !Ref AppSubnet
       RouteTableId: !Ref AppRouteTable
 
-  FirewallRouteTable:
+  FirewallRouteTableA:
     Type: AWS::EC2::RouteTable
     Properties:
       VpcId: !Ref Vpc
@@ -140,16 +159,63 @@ Resources:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties:
       SubnetId: !Ref FirewallSubnet
-      RouteTableId: !Ref FirewallRouteTable
+      RouteTableId: !Ref FirewallRouteTableA
+  FirewallRouteTableB:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+  FirewallSubnetBAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref FirewallSubnetB
+      RouteTableId: !Ref FirewallRouteTableB
+
+  VpcFlowLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  VpcFlowLogsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: vpc-flow-logs.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: VpcFlowLogsPublish
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents, logs:DescribeLogStreams]
+                Resource: !GetAtt VpcFlowLogGroup.Arn
+              - Effect: Allow
+                Action: logs:DescribeLogGroups
+                Resource: '*'
+  VpcFlowLog:
+    Type: AWS::EC2::FlowLog
+    Properties:
+      DeliverLogsPermissionArn: !GetAtt VpcFlowLogsRole.Arn
+      LogDestinationType: cloud-watch-logs
+      LogGroupName: !Ref VpcFlowLogGroup
+      ResourceId: !Ref Vpc
+      ResourceType: VPC
+      TrafficType: ALL
 
 Outputs:
   VpcId: {Value: !Ref Vpc}
+  InternetGatewayId: {Value: !Ref InternetGateway}
   PublicSubnetAId: {Value: !Ref PublicSubnetA}
   PublicSubnetBId: {Value: !Ref PublicSubnetB}
+  PublicSubnetACidr: {Value: 10.42.0.0/24}
+  PublicSubnetBCidr: {Value: 10.42.1.0/24}
   AppSubnetId: {Value: !Ref AppSubnet}
-  AppSubnetCidr: {Value: 10.42.10.0/24}
-  FirewallSubnetId: {Value: !Ref FirewallSubnet}
-  AppRouteTableId: {Value: !Ref AppRouteTable}
-  FirewallRouteTableId: {Value: !Ref FirewallRouteTable}
-  NatRouteTableId: {Value: !Ref NatRouteTable}
-  NatGatewayId: {Value: !Ref NatGateway}
+  FirewallSubnetAId: {Value: !Ref FirewallSubnet}
+  FirewallSubnetBId: {Value: !Ref FirewallSubnetB}
+  AlbRouteTableAId: {Value: !Ref AlbRouteTableA}
+  AlbRouteTableBId: {Value: !Ref AlbRouteTableB}
+  FirewallRouteTableAId: {Value: !Ref FirewallRouteTableA}
+  FirewallRouteTableBId: {Value: !Ref FirewallRouteTableB}
+  VpcFlowLogGroup: {Value: !Ref VpcFlowLogGroup}

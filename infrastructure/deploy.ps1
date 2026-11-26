@@ -1,8 +1,9 @@
 ﻿param(
     [Parameter(Mandatory = $true)][string]$Bucket,
     [Parameter(Mandatory = $true)][string]$CertificateArn,
+    [Parameter(Mandatory = $true)][string]$BlockedIpCidr,
     [Parameter(Mandatory = $true)][string]$Region,
-    [switch]$EnableNetworkFirewall
+    [switch]$DisableNetworkFirewall
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,7 +16,7 @@ if (-not (Get-Command aws -ErrorAction SilentlyContinue)) {
 $revision = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
 $prefix = "study-catalog/lab11/$revision"
 $baseUrl = "https://s3.$Region.amazonaws.com/$Bucket/$prefix"
-$firewall = if ($EnableNetworkFirewall) { 'true' } else { 'false' }
+$firewall = if ($DisableNetworkFirewall) { 'false' } else { 'true' }
 
 & aws sts get-caller-identity --region $Region
 if ($LASTEXITCODE -ne 0) { throw 'Нет доступа к AWS.' }
@@ -24,7 +25,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Не удалось загрузить вло�
 & aws cloudformation deploy `
     --stack-name study-catalog-lab11 `
     --template-file (Join-Path $PSScriptRoot 'template.yaml') `
-    --parameter-overrides "TemplateBaseUrl=$baseUrl" "AcmCertificateArn=$CertificateArn" "EnableNetworkFirewall=$firewall" `
+    --parameter-overrides "TemplateBaseUrl=$baseUrl" "AcmCertificateArn=$CertificateArn" "BlockedIpCidr=$BlockedIpCidr" "EnableNetworkFirewall=$firewall" `
+    --capabilities CAPABILITY_IAM `
     --region $Region
 if ($LASTEXITCODE -ne 0) { throw 'Развертывание CloudFormation завершилось с ошибкой.' }
 & aws cloudformation describe-stacks --stack-name study-catalog-lab11 --query 'Stacks[0].Outputs' --region $Region

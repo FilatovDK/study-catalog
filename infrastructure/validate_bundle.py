@@ -59,7 +59,20 @@ def main():
     }
     assert nat_subnet not in alb_subnets, "NAT return route must not intercept ALB traffic"
 
-    print(f"Nested stack wiring OK: {len(modules)} modules, {len(modules) + 1} templates")
+    firewall = modules["NetworkFirewall"]["Resources"]
+    for zone in ("A", "B"):
+        inbound = firewall[f"GatewayToAlb{zone}"]["Properties"]
+        outbound = firewall[f"AlbToFirewall{zone}"]["Properties"]
+        assert inbound["DestinationCidrBlock"] == f"PublicSubnet{zone}Cidr"
+        assert outbound["RouteTableId"] == f"AlbRouteTable{zone}Id"
+        assert f"Firewall{zone}.EndpointIds" in str(inbound["VpcEndpointId"])
+        assert f"Firewall{zone}.EndpointIds" in str(outbound["VpcEndpointId"])
+
+    waf_rules = modules["WebFirewall"]["Resources"]["WebAcl"]["Properties"]["Rules"]
+    assert len({rule["Priority"] for rule in waf_rules}) == len(waf_rules)
+    assert {rule["Name"] for rule in waf_rules} >= {"BlockKnownIp", "LimitLoginAttempts", "AWSCommonRules", "AWSSqliRules"}
+
+    print(f"Nested stack wiring and security routes OK: {len(modules)} modules, {len(modules) + 1} templates")
 
 
 if __name__ == "__main__":

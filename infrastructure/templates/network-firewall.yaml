@@ -1,45 +1,48 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Study Catalog - optional single-AZ Network Firewall for private app egress
+Description: Study Catalog - inbound inspection before the ALB in two availability zones
 
 Parameters:
   VpcId: {Type: AWS::EC2::VPC::Id}
-  FirewallSubnetId: {Type: AWS::EC2::Subnet::Id}
-  AppSubnetId: {Type: AWS::EC2::Subnet::Id}
-  AppSubnetCidr: {Type: String}
-  AppRouteTableId: {Type: String}
-  FirewallRouteTableId: {Type: String}
-  NatRouteTableId: {Type: String}
-  NatGatewayId: {Type: String}
+  InternetGatewayId: {Type: String}
+  FirewallSubnetAId: {Type: AWS::EC2::Subnet::Id}
+  FirewallSubnetBId: {Type: AWS::EC2::Subnet::Id}
+  PublicSubnetAId: {Type: AWS::EC2::Subnet::Id}
+  PublicSubnetBId: {Type: AWS::EC2::Subnet::Id}
+  PublicSubnetACidr: {Type: String}
+  PublicSubnetBCidr: {Type: String}
+  AlbRouteTableAId: {Type: String}
+  AlbRouteTableBId: {Type: String}
+  FirewallRouteTableAId: {Type: String}
+  FirewallRouteTableBId: {Type: String}
+  BlockedIpCidr: {Type: String}
 
 Resources:
-  EgressRuleGroup:
+  BadIpRules:
     Type: AWS::NetworkFirewall::RuleGroup
     Properties:
       Capacity: 100
-      RuleGroupName: !Sub '${AWS::StackName}-egress'
+      RuleGroupName: !Sub '${AWS::StackName}-bad-ips'
+      Type: STATELESS
+      RuleGroup:
+        RulesSource:
+          StatelessRulesAndCustomActions:
+            StatelessRules:
+              - Priority: 1
+                RuleDefinition:
+                  MatchAttributes:
+                    Sources:
+                      - {AddressDefinition: !Ref BlockedIpCidr}
+                  Actions: ['aws:drop']
+
+  AllowedWebTraffic:
+    Type: AWS::NetworkFirewall::RuleGroup
+    Properties:
+      Capacity: 100
+      RuleGroupName: !Sub '${AWS::StackName}-web-traffic'
       Type: STATEFUL
       RuleGroup:
-        StatefulRuleOptions: {RuleOrder: STRICT_ORDER}
         RulesSource:
-          StatefulRules:
-            - Action: PASS
-              Header:
-                Protocol: TCP
-                Source: ANY
-                SourcePort: ANY
-                Direction: FORWARD
-                Destination: ANY
-                DestinationPort: '80'
-              RuleOptions: []
-            - Action: PASS
-              Header:
-                Protocol: TCP
-                Source: ANY
-                SourcePort: ANY
-                Direction: FORWARD
-                Destination: ANY
-                DestinationPort: '443'
-              RuleOptions: []
+          RulesString: 'pass tcp any any <> any any (sid:1; rev:1;)'
 
   FirewallPolicy:
     Type: AWS::NetworkFirewall::FirewallPolicy
@@ -47,59 +50,105 @@ Resources:
       FirewallPolicyName: !Sub '${AWS::StackName}-policy'
       FirewallPolicy:
         StatelessDefaultActions: ['aws:forward_to_sfe']
-        StatelessFragmentDefaultActions: ['aws:forward_to_sfe']
-        StatefulEngineOptions: {RuleOrder: STRICT_ORDER}
-        StatefulDefaultActions: ['aws:drop_strict']
+        StatelessFragmentDefaultActions: ['aws:drop']
+        StatelessRuleGroupReferences:
+          - {ResourceArn: !Ref BadIpRules, Priority: 1}
         StatefulRuleGroupReferences:
-          - {ResourceArn: !Ref EgressRuleGroup, Priority: 1}
+          - {ResourceArn: !Ref AllowedWebTraffic}
 
-  Firewall:
+  FirewallA:
     Type: AWS::NetworkFirewall::Firewall
     Properties:
-      FirewallName: !Sub '${AWS::StackName}-fw'
+      FirewallName: !Sub '${AWS::StackName}-a'
       FirewallPolicyArn: !Ref FirewallPolicy
       VpcId: !Ref VpcId
       SubnetMappings:
-        - {SubnetId: !Ref FirewallSubnetId}
+        - {SubnetId: !Ref FirewallSubnetAId}
+  FirewallB:
+    Type: AWS::NetworkFirewall::Firewall
+    Properties:
+      FirewallName: !Sub '${AWS::StackName}-b'
+      FirewallPolicyArn: !Ref FirewallPolicy
+      VpcId: !Ref VpcId
+      SubnetMappings:
+        - {SubnetId: !Ref FirewallSubnetBId}
 
-  AppToFirewallRoute:
+  GatewayRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VpcId
+  GatewayAssociation:
+    Type: AWS::EC2::GatewayRouteTableAssociation
+    Properties:
+      GatewayId: !Ref InternetGatewayId
+      RouteTableId: !Ref GatewayRouteTable
+  GatewayToAlbA:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAssociation
+    Properties:
+      RouteTableId: !Ref GatewayRouteTable
+      DestinationCidrBlock: !Ref PublicSubnetACidr
+      VpcEndpointId: !Select [1, !Split [':', !Select [0, !GetAtt FirewallA.EndpointIds]]]
+  GatewayToAlbB:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAssociation
+    Properties:
+      RouteTableId: !Ref GatewayRouteTable
+      DestinationCidrBlock: !Ref PublicSubnetBCidr
+      VpcEndpointId: !Select [1, !Split [':', !Select [0, !GetAtt FirewallB.EndpointIds]]]
+
+  AlbToFirewallA:
     Type: AWS::EC2::Route
     Properties:
-      RouteTableId: !Ref AppRouteTableId
+      RouteTableId: !Ref AlbRouteTableAId
       DestinationCidrBlock: 0.0.0.0/0
-      VpcEndpointId: !Select [1, !Split [':', !Select [0, !GetAtt Firewall.EndpointIds]]]
-
-  FirewallToNatRoute:
+      VpcEndpointId: !Select [1, !Split [':', !Select [0, !GetAtt FirewallA.EndpointIds]]]
+  AlbToFirewallB:
     Type: AWS::EC2::Route
     Properties:
-      RouteTableId: !Ref FirewallRouteTableId
+      RouteTableId: !Ref AlbRouteTableBId
       DestinationCidrBlock: 0.0.0.0/0
-      NatGatewayId: !Ref NatGatewayId
+      VpcEndpointId: !Select [1, !Split [':', !Select [0, !GetAtt FirewallB.EndpointIds]]]
 
-  NatReturnRoute:
+  FirewallToGatewayA:
     Type: AWS::EC2::Route
     Properties:
-      RouteTableId: !Ref NatRouteTableId
-      DestinationCidrBlock: !Ref AppSubnetCidr
-      VpcEndpointId: !Select [1, !Split [':', !Select [0, !GetAtt Firewall.EndpointIds]]]
+      RouteTableId: !Ref FirewallRouteTableAId
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGatewayId
+  FirewallToGatewayB:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref FirewallRouteTableBId
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGatewayId
 
   FlowLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
       RetentionInDays: 7
-
-  FirewallLogging:
+  FirewallLoggingA:
     Type: AWS::NetworkFirewall::LoggingConfiguration
     Properties:
-      FirewallArn: !Ref Firewall
+      FirewallArn: !Ref FirewallA
       LoggingConfiguration:
         LogDestinationConfigs:
           - LogType: FLOW
             LogDestinationType: CloudWatchLogs
-            LogDestination:
-              logGroup: !Ref FlowLogGroup
+            LogDestination: {logGroup: !Ref FlowLogGroup}
+  FirewallLoggingB:
+    Type: AWS::NetworkFirewall::LoggingConfiguration
+    Properties:
+      FirewallArn: !Ref FirewallB
+      LoggingConfiguration:
+        LogDestinationConfigs:
+          - LogType: FLOW
+            LogDestinationType: CloudWatchLogs
+            LogDestination: {logGroup: !Ref FlowLogGroup}
 
 Outputs:
-  FirewallArn: {Value: !Ref Firewall}
+  FirewallArn: {Value: !Ref FirewallA}
+  FirewallBArn: {Value: !Ref FirewallB}
+  PublicSubnetAId: {Value: !Ref PublicSubnetAId}
+  PublicSubnetBId: {Value: !Ref PublicSubnetBId}
   FlowLogGroup: {Value: !Ref FlowLogGroup}
-  AppSubnetId: {Value: !Ref AppSubnetId}

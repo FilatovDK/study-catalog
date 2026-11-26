@@ -38,7 +38,7 @@ Resources:
           useradd --system --home /var/lib/study-catalog --shell /sbin/nologin studycatalog
           install -d -m 700 -o studycatalog -g studycatalog /var/lib/study-catalog
           install -d -m 700 -o studycatalog -g studycatalog /etc/study-catalog
-          git clone --depth 1 --branch lab11-cloudformation https://github.com/FilatovDK/study-catalog.git /opt/study-catalog
+          git clone --depth 1 --branch lab12-aws-defense https://github.com/FilatovDK/study-catalog.git /opt/study-catalog
           python3 -m venv /opt/study-catalog/.venv
           /opt/study-catalog/.venv/bin/python -m pip install --no-cache-dir -r /opt/study-catalog/requirements.txt
           /opt/study-catalog/.venv/bin/python -c 'import secrets; print(secrets.token_hex(32))' > /etc/study-catalog/secret_key

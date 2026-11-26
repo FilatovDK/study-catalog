@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Study Catalog - nested AWS infrastructure for a single Flask instance
+Description: Study Catalog - WAF and two-AZ Network Firewall protecting an ALB
 
 Parameters:
   TemplateBaseUrl:
@@ -8,15 +8,18 @@ Parameters:
   AcmCertificateArn:
     Type: String
     Description: ARN of an ACM certificate in this region for your own DNS name
+  BlockedIpCidr:
+    Type: String
+    Description: IPv4 CIDR to block in WAF and Network Firewall; supply a controlled test source
   InstanceType:
     Type: String
     Default: t3.micro
     AllowedValues: [t3.micro, t3.small, t3.medium]
   EnableNetworkFirewall:
     Type: String
-    Default: 'false'
+    Default: 'true'
     AllowedValues: ['true', 'false']
-    Description: Paid, single-AZ outbound inspection; false uses direct NAT egress
+    Description: Paid two-AZ inbound inspection; false keeps WAF and direct ALB routes
 
 Conditions:
   UseNetworkFirewall: !Equals [!Ref EnableNetworkFirewall, 'true']
@@ -43,23 +46,25 @@ Resources:
       TemplateURL: !Sub '${TemplateBaseUrl}/network-firewall.yaml'
       Parameters:
         VpcId: !GetAtt Network.Outputs.VpcId
-        FirewallSubnetId: !GetAtt Network.Outputs.FirewallSubnetId
-        AppSubnetId: !GetAtt Network.Outputs.AppSubnetId
-        AppSubnetCidr: !GetAtt Network.Outputs.AppSubnetCidr
-        AppRouteTableId: !GetAtt Network.Outputs.AppRouteTableId
-        FirewallRouteTableId: !GetAtt Network.Outputs.FirewallRouteTableId
-        NatRouteTableId: !GetAtt Network.Outputs.NatRouteTableId
-        NatGatewayId: !GetAtt Network.Outputs.NatGatewayId
+        InternetGatewayId: !GetAtt Network.Outputs.InternetGatewayId
+        FirewallSubnetAId: !GetAtt Network.Outputs.FirewallSubnetAId
+        FirewallSubnetBId: !GetAtt Network.Outputs.FirewallSubnetBId
+        PublicSubnetAId: !GetAtt Network.Outputs.PublicSubnetAId
+        PublicSubnetBId: !GetAtt Network.Outputs.PublicSubnetBId
+        PublicSubnetACidr: !GetAtt Network.Outputs.PublicSubnetACidr
+        PublicSubnetBCidr: !GetAtt Network.Outputs.PublicSubnetBCidr
+        AlbRouteTableAId: !GetAtt Network.Outputs.AlbRouteTableAId
+        AlbRouteTableBId: !GetAtt Network.Outputs.AlbRouteTableBId
+        FirewallRouteTableAId: !GetAtt Network.Outputs.FirewallRouteTableAId
+        FirewallRouteTableBId: !GetAtt Network.Outputs.FirewallRouteTableBId
+        BlockedIpCidr: !Ref BlockedIpCidr
 
   CatalogInstance:
     Type: AWS::CloudFormation::Stack
     Properties:
       TemplateURL: !Sub '${TemplateBaseUrl}/app.yaml'
       Parameters:
-        AppSubnetId: !If
-          - UseNetworkFirewall
-          - !GetAtt NetworkFirewall.Outputs.AppSubnetId
-          - !GetAtt Network.Outputs.AppSubnetId
+        AppSubnetId: !GetAtt Network.Outputs.AppSubnetId
         AppSecurityGroupId: !GetAtt Security.Outputs.AppSecurityGroupId
         InstanceType: !Ref InstanceType
 
@@ -69,8 +74,14 @@ Resources:
       TemplateURL: !Sub '${TemplateBaseUrl}/alb.yaml'
       Parameters:
         VpcId: !GetAtt Network.Outputs.VpcId
-        PublicSubnetAId: !GetAtt Network.Outputs.PublicSubnetAId
-        PublicSubnetBId: !GetAtt Network.Outputs.PublicSubnetBId
+        PublicSubnetAId: !If
+          - UseNetworkFirewall
+          - !GetAtt NetworkFirewall.Outputs.PublicSubnetAId
+          - !GetAtt Network.Outputs.PublicSubnetAId
+        PublicSubnetBId: !If
+          - UseNetworkFirewall
+          - !GetAtt NetworkFirewall.Outputs.PublicSubnetBId
+          - !GetAtt Network.Outputs.PublicSubnetBId
         AlbSecurityGroupId: !GetAtt Security.Outputs.AlbSecurityGroupId
         InstanceId: !GetAtt CatalogInstance.Outputs.InstanceId
         AcmCertificateArn: !Ref AcmCertificateArn
@@ -81,6 +92,7 @@ Resources:
       TemplateURL: !Sub '${TemplateBaseUrl}/waf.yaml'
       Parameters:
         LoadBalancerArn: !GetAtt LoadBalancer.Outputs.LoadBalancerArn
+        BlockedIpCidr: !Ref BlockedIpCidr
 
 Outputs:
   LoadBalancerDnsName:
@@ -90,3 +102,6 @@ Outputs:
     Value: !GetAtt CatalogInstance.Outputs.InstanceId
   WebAclArn:
     Value: !GetAtt WebFirewall.Outputs.WebAclArn
+  NetworkFirewallArn:
+    Condition: UseNetworkFirewall
+    Value: !GetAtt NetworkFirewall.Outputs.FirewallArn
