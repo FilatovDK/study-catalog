@@ -39,7 +39,7 @@ fi
 
 cat > /etc/systemd/system/study-catalog.service <<SERVICE
 [Unit]
-Description=Study Catalog - laboratory work 7
+Description=Study Catalog - laboratory work 10
 After=network-online.target
 Wants=network-online.target
 
